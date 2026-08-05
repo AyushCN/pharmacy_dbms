@@ -462,39 +462,32 @@
         // Signup form submission
         signupForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            // ...existing code...
-const name = document.getElementById('signupName').value;
-const email = document.getElementById('signupEmail').value;
-const phone = document.getElementById('signupPhone').value; // Add this line
-const password = document.getElementById('signupPassword').value.replace(/\s/g, '');
-const confirm = document.getElementById('signupConfirm').value.replace(/\s/g, '');
+            const name = document.getElementById('signupName').value;
+            const email = document.getElementById('signupEmail').value;
+            const phone = document.getElementById('signupPhone').value;
+            const password = document.getElementById('signupPassword').value.replace(/\s/g, '');
+            const confirm = document.getElementById('signupConfirm').value.replace(/\s/g, '');
 
-if (password !== confirm) {
-    showNotification('Passwords do not match!', false);
-    return;
-}
+            if (password !== confirm) {
+                showNotification('Passwords do not match!', false);
+                return;
+            }
 
-const response = await fetch('/signup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-        name, 
-        email, 
-        phone, // Add this line
-        password,
-        confirm_password: confirm
-    }),
-});
-// ...existing code...
-// ...existing code...
-            
             try {
-                
+                const response = await fetch('/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        name, 
+                        email, 
+                        phone,
+                        password,
+                        confirm_password: confirm
+                    }),
+                });
 
-// ...existing code...;
-                
                 const data = await response.json();
-                
+
                 if (data.success) {
                     showNotification(data.message, true);
                     tabs[0].click();
@@ -513,10 +506,10 @@ const response = await fetch('/signup', {
             try {
                 const response = await fetch('/check_session');
                 const data = await response.json();
-                
+
                 if (data.logged_in) {
                     window.location.href = data.is_admin ? 
-                        '/admin_dashboard.html' : '/customer_dashboard.html';
+                        '/admin_dashboard' : '/customer_dashboard';
                 }
             } catch (error) {
                 console.error('Session check failed:', error);

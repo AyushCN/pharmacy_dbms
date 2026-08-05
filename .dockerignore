@@ -1,0 +1,20 @@
+# Git
+.git
+.gitignore
+
+# Environments & Local Secrets
+.env
+.env.*
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Documentation & IDE
+README.md
+.vscode/
+.idea/

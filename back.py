@@ -1,18 +1,23 @@
+import os
+from dotenv import load_dotenv
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 import mysql.connector
 from mysql.connector import Error
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import send_from_directory
 
+load_dotenv()
+
 app = Flask(__name__)
-app.secret_key = 'your_secret_key_here'  # Change this for production!
+app.secret_key = os.getenv('SECRET_KEY', 'your_secret_key_here')
 
 # Database Configuration
 db_config = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': 'password',  # Change this
-    'database': 'pharmacy_db'
+    'host': os.getenv('DB_HOST', 'localhost'),
+    'user': os.getenv('DB_USER', 'root'),
+    'password': os.getenv('DB_PASSWORD', 'password'),
+    'database': os.getenv('DB_NAME', 'pharmacy_db'),
+    'port': int(os.getenv('DB_PORT', 3306))
 }
 
 # Helper Function: Database Connection
@@ -63,6 +68,29 @@ def initialize_database():
                     name VARCHAR(100) NOT NULL,
                     contact VARCHAR(15) NOT NULL,
                     address TEXT
+                )
+            """)
+
+            # Create cart table if not exists
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS cart (
+                    cart_id INT AUTO_INCREMENT PRIMARY KEY,
+                    customer_id INT UNIQUE NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (customer_id) REFERENCES customer(customer_id)
+                )
+            """)
+
+            # Create cart_items table if not exists
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS cart_items (
+                    cart_item_id INT AUTO_INCREMENT PRIMARY KEY,
+                    cart_id INT NOT NULL,
+                    medicine_id VARCHAR(10) NOT NULL,
+                    quantity INT NOT NULL,
+                    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (cart_id) REFERENCES cart(cart_id),
+                    FOREIGN KEY (medicine_id) REFERENCES medicine(medicine_id)
                 )
             """)
             
@@ -392,80 +420,135 @@ def show_medicines():
 
 @app.route('/checkout')
 def checkout():
-    # Retrieve the cart from session and show the checkout form
-    cart = session.get('cart', {})
-    if not cart:
-        return redirect(url_for('cart_view'))  # Redirect to cart if empty
+    customer_id = session.get('customer_id')
+    if not customer_id:
+        return redirect(url_for('login'))
 
-    return render_template('checkout.html', cart=cart)
+    conn = get_db_connection()
+    if not conn:
+        return redirect(url_for('view_cart'))
 
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT ci.cart_item_id
+            FROM cart c
+            JOIN cart_items ci ON c.cart_id = ci.cart_id
+            WHERE c.customer_id = %s
+        """, (customer_id,))
+        items = cursor.fetchall()
+        if not items:
+            return redirect(url_for('view_cart'))
+        return redirect(url_for('buy_cart'))
+    except Exception:
+        return redirect(url_for('view_cart'))
+    finally:
+        if 'cursor' in locals(): cursor.close()
+        conn.close()
 
-    
-app.route('/update_cart_item', methods=['POST'])
+@app.route('/update_cart_item', methods=['POST'])
 def update_cart_item():
-    data = request.get_json()
+    customer_id = session.get('customer_id')
+    if not customer_id:
+        return jsonify({'success': False, 'message': 'Login required'}), 401
+
+    data = request.get_json() or {}
     medicine_id = data.get('medicine_id')
-    quantity = data.get('quantity')
+    try:
+        quantity = int(data.get('quantity', 0))
+    except (ValueError, TypeError):
+        return jsonify({'success': False, 'message': 'Invalid quantity'}), 400
 
-    # Logic to update the cart in the session
-    if 'cart' not in session:
-        return jsonify({"success": False, "message": "No cart found."}), 400
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({'success': False, 'message': 'Database connection failed'}), 500
 
-    cart = session['cart']
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT cart_id FROM cart WHERE customer_id = %s", (customer_id,))
+        cart = cursor.fetchone()
+        if not cart:
+            return jsonify({'success': False, 'message': 'No cart found'}), 404
 
-    # Find the item in the cart and update quantity
-    if medicine_id in cart:
+        cart_id = cart['cart_id']
+
         if quantity <= 0:
-            del cart[medicine_id]
+            cursor.execute("DELETE FROM cart_items WHERE cart_id = %s AND medicine_id = %s", (cart_id, medicine_id))
         else:
-            cart[medicine_id]['quantity'] = quantity
-    else:
-        return jsonify({"success": False, "message": "Item not found in cart."}), 400
+            # Check stock availability
+            cursor.execute("SELECT quantity_in_stock FROM medicine WHERE medicine_id = %s", (medicine_id,))
+            med = cursor.fetchone()
+            if not med:
+                return jsonify({'success': False, 'message': 'Medicine not found'}), 404
+            if med['quantity_in_stock'] < quantity:
+                return jsonify({'success': False, 'message': f'Only {med["quantity_in_stock"]} in stock'}), 400
 
-    session['cart'] = cart
-    return jsonify({"success": True, "message": "Cart updated."})
+            cursor.execute("UPDATE cart_items SET quantity = %s WHERE cart_id = %s AND medicine_id = %s", (quantity, cart_id, medicine_id))
 
+        conn.commit()
 
+        # Calculate updated totals
+        cursor.execute("""
+            SELECT ci.quantity, m.price
+            FROM cart_items ci
+            JOIN medicine m ON ci.medicine_id = m.medicine_id
+            WHERE ci.cart_id = %s
+        """, (cart_id,))
+        items = cursor.fetchall()
+        subtotal = sum(i['price'] * i['quantity'] for i in items)
+        cart_count = sum(i['quantity'] for i in items)
 
-@app.route('/buy.html')
-def buy_single1():
-    medicine_id = request.args.get('medicine_id')
-    quantity = request.args.get('quantity', type=int, default=1)
-    
-    # Find the selected medicine
-    medicine = next((m for m in medicines if m['medicine_id'] == medicine_id), None)
-    
-    if not medicine:
-        return redirect(url_for('index'))  # Redirect to the main page if medicine not found
-    
-    return render_template('buy.html', medicine=medicine, quantity=quantity)
-
+        return jsonify({
+            'success': True,
+            'message': 'Cart updated',
+            'subtotal': subtotal,
+            'cart_count': cart_count
+        })
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+    finally:
+        cursor.close()
+        conn.close()
 
 @app.route('/api/cart/count', methods=['GET'])
 def cart_count():
-    # Return the total quantity of items in the cart
-    cart = session.get('cart', {})
-    total_count = sum(item['quantity'] for item in cart.values())
-    return jsonify({"count": total_count})
-    
-    
-    
-    
+    customer_id = session.get('customer_id')
+    if not customer_id:
+        return jsonify({'count': 0})
 
+    conn = get_db_connection()
+    if not conn:
+        return jsonify({'count': 0})
 
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT SUM(ci.quantity) AS total_count
+            FROM cart c
+            JOIN cart_items ci ON c.cart_id = ci.cart_id
+            WHERE c.customer_id = %s
+        """, (customer_id,))
+        row = cursor.fetchone()
+        total_count = row['total_count'] if row and row['total_count'] else 0
+        return jsonify({'count': int(total_count)})
+    except Exception:
+        return jsonify({'count': 0})
+    finally:
+        cursor.close()
+        conn.close()
 
 @app.route('/cart')
 def view_cart():
-    # Check if user is logged in (using session)
     customer_id = session.get('customer_id')
     if not customer_id:
-        return redirect(url_for('login'))  # Redirect to login if not logged in
+        return redirect(url_for('login'))
 
-    # Retrieve the cart and cart items for this customer
     conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
+    if not conn:
+        return render_template('cart.html', cart_items=[], message="Database connection failed.")
 
-    # Query to fetch cart details along with cart items and medicine information
+    cursor = conn.cursor(dictionary=True)
     query = '''
     SELECT c.cart_id, ci.cart_item_id, m.medicine_id, m.name, m.price, ci.quantity
     FROM cart c
@@ -475,16 +558,12 @@ def view_cart():
     '''
     cursor.execute(query, (customer_id,))
     cart_items = cursor.fetchall()
-
     conn.close()
 
-    # If no cart items found
     if not cart_items:
-        return render_template('cart.html', cart_items=[], message="Your cart is empty.")
+        return render_template('cart.html', cart_items=[], subtotal=0)
 
-    # Calculate subtotal
     subtotal = sum(item['price'] * item['quantity'] for item in cart_items)
-
     return render_template('cart.html', cart_items=cart_items, subtotal=subtotal)
 
 @app.route('/cart/add', methods=['POST'])
@@ -510,7 +589,6 @@ def add_to_cart():
 
     try:
         cursor = conn.cursor(dictionary=True)
-        # Check medicine exists and stock
         cursor.execute("SELECT quantity_in_stock FROM medicine WHERE medicine_id = %s", (medicine_id,))
         med = cursor.fetchone()
         if not med:
@@ -518,7 +596,6 @@ def add_to_cart():
         if med['quantity_in_stock'] < quantity:
             return jsonify({'success': False, 'message': f'Only {med["quantity_in_stock"]} in stock'}), 400
 
-        # Find or create cart for this customer
         cursor.execute("SELECT cart_id FROM cart WHERE customer_id = %s", (customer_id,))
         cart = cursor.fetchone()
         if not cart:
@@ -528,26 +605,15 @@ def add_to_cart():
         else:
             cart_id = cart['cart_id']
 
-        # Check if item already in cart
         cursor.execute("SELECT cart_item_id, quantity FROM cart_items WHERE cart_id = %s AND medicine_id = %s", (cart_id, medicine_id))
         item = cursor.fetchone()
         if item:
-            # Check if adding would exceed stock
             if item['quantity'] + quantity > med['quantity_in_stock']:
                 return jsonify({'success': False, 'message': f'Cannot add more than {med["quantity_in_stock"]} in total'}), 400
             cursor.execute("UPDATE cart_items SET quantity = quantity + %s WHERE cart_item_id = %s", (quantity, item['cart_item_id']))
         else:
             cursor.execute("INSERT INTO cart_items (cart_id, medicine_id, quantity) VALUES (%s, %s, %s)", (cart_id, medicine_id, quantity))
         conn.commit()
-
-        # Update session cart for cart count API
-        session_cart = session.get('cart', {})
-        medicine_id_str = str(medicine_id)
-        if medicine_id_str in session_cart:
-            session_cart[medicine_id_str]['quantity'] += quantity
-        else:
-            session_cart[medicine_id_str] = {'quantity': quantity}
-        session['cart'] = session_cart
 
         return jsonify({'success': True})
     except Exception as e:
@@ -558,10 +624,6 @@ def add_to_cart():
         cursor.close()
         conn.close()
 
-
-
-
-
 @app.route('/buy')
 def buy_cart():
     customer_id = session.get('customer_id')
@@ -569,6 +631,9 @@ def buy_cart():
         return redirect(url_for('login'))
 
     conn = get_db_connection()
+    if not conn:
+        return redirect(url_for('view_cart'))
+
     cursor = conn.cursor(dictionary=True)
     query = '''
     SELECT m.medicine_id, m.name, m.price, ci.quantity
@@ -584,9 +649,6 @@ def buy_cart():
 
     return render_template('buy.html', cart_items=cart_items, order_total=subtotal)
 
-
-
-
 @app.route('/confirm_order', methods=['POST'])
 def confirm_order():
     if 'customer_id' not in session:
@@ -594,17 +656,18 @@ def confirm_order():
 
     customer_id = session['customer_id']
     conn = get_db_connection()
+    if not conn:
+        return jsonify({'success': False, 'message': 'Database connection failed'}), 500
+
     cursor = conn.cursor(dictionary=True)
 
     try:
-        # Get cart_id
         cursor.execute("SELECT cart_id FROM cart WHERE customer_id = %s", (customer_id,))
         cart = cursor.fetchone()
         if not cart:
             return jsonify({'success': False, 'message': 'Cart not found.'}), 400
         cart_id = cart['cart_id']
 
-        # Get all cart items
         cursor.execute("""
             SELECT medicine_id, quantity
             FROM cart_items
@@ -615,31 +678,25 @@ def confirm_order():
         if not cart_items:
             return jsonify({'success': False, 'message': 'Cart is empty.'}), 400
 
-        # For each item, insert into purchases and update stock
         for item in cart_items:
-            # Insert into purchases
             cursor.execute("""
                 INSERT INTO purchases (customer_id, medicine_id, quantity, total_price)
                 SELECT %s, %s, %s, price * %s FROM medicine WHERE medicine_id = %s
             """, (customer_id, item['medicine_id'], item['quantity'], item['quantity'], item['medicine_id']))
-            # Decrease stock
+
             cursor.execute("""
                 UPDATE medicine SET quantity_in_stock = quantity_in_stock - %s
                 WHERE medicine_id = %s AND quantity_in_stock >= %s
             """, (item['quantity'], item['medicine_id'], item['quantity']))
-            # Optional: check if stock went negative (should not happen)
+
             cursor.execute("SELECT quantity_in_stock FROM medicine WHERE medicine_id = %s", (item['medicine_id'],))
             stock = cursor.fetchone()
             if stock and stock['quantity_in_stock'] < 0:
                 conn.rollback()
                 return jsonify({'success': False, 'message': 'Not enough stock for some items.'}), 400
 
-        # Remove all items from cart
         cursor.execute("DELETE FROM cart_items WHERE cart_id = %s", (cart_id,))
         conn.commit()
-
-        # Clear session cart
-        session['cart'] = {}
 
         return jsonify({'success': True})
     except Exception as e:

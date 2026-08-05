@@ -16,6 +16,4 @@ COPY . .
 # Flask app port
 EXPOSE 5000
 
-# If your main file is different (e.g., app.py/main.py), update below.
-# Prefer gunicorn for production-style runs
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "back:app"]

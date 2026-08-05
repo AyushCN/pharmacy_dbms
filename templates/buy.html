@@ -556,47 +556,40 @@
         document.getElementById('confirm-btn').style.display = (currentStep === 3) ? '' : 'none';
     }
 
-    function confirmOrder() {
-        document.getElementById('payment-section').style.display = 'none';
-        document.getElementById('confirmation-section').style.display = 'block';
-        document.querySelector('.action-buttons').style.display = 'none';
-    }
-
     // Initial state
     document.getElementById('shipping-section').style.display = 'none';
     document.getElementById('payment-section').style.display = 'none';
     document.getElementById('confirmation-section').style.display = 'none';
     updateButtons();
 
+    function confirmOrder() {
+        const shipping = {
+            street: document.getElementById('street-address').value,
+            city: document.getElementById('city').value,
+            state: document.getElementById('state').value,
+            zip: document.getElementById('zip-code').value,
+            country: document.getElementById('country').value,
+            phone: document.getElementById('phone').value
+        };
+        const selectedPayment = document.querySelector('.payment-method.selected .payment-title');
+        const paymentMethod = selectedPayment ? selectedPayment.innerText : 'Cash on Delivery';
 
-function confirmOrder() {
-    // Gather shipping and payment info if needed
-    const shipping = {
-        street: document.getElementById('street-address').value,
-        city: document.getElementById('city').value,
-        state: document.getElementById('state').value,
-        zip: document.getElementById('zip-code').value,
-        country: document.getElementById('country').value,
-        phone: document.getElementById('phone').value
-    };
-    const paymentMethod = document.querySelector('.payment-method.selected .payment-title').innerText;
-
-    fetch('/confirm_order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shipping, paymentMethod })
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            document.getElementById('payment-section').style.display = 'none';
-            document.getElementById('confirmation-section').style.display = 'block';
-            document.querySelector('.action-buttons').style.display = 'none';
-        } else {
-            alert(data.message || 'Order could not be confirmed.');
-        }
-    });
-}
+        fetch('/confirm_order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ shipping, paymentMethod })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('payment-section').style.display = 'none';
+                document.getElementById('confirmation-section').style.display = 'block';
+                document.querySelector('.action-buttons').style.display = 'none';
+            } else {
+                alert(data.message || 'Order could not be confirmed.');
+            }
+        });
+    }
 </script>
 </body>
 </html>
