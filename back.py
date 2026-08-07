@@ -30,100 +30,131 @@ def get_db_connection():
         print(f"Error connecting to MySQL: {e}")
         return None
 
+import time
+
 # Initialize database tables
 def initialize_database():
-    conn = get_db_connection()
-    if conn:
-        cursor = conn.cursor()
-        try:
-            # Create users table if not exists
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS customer (
-                    customer_id INT AUTO_INCREMENT PRIMARY KEY,
-                    name VARCHAR(100) NOT NULL,
-                    email VARCHAR(100) UNIQUE NOT NULL,
-                    phone VARCHAR(15) UNIQUE NOT NULL,
-                    password VARCHAR(255) NOT NULL,
-                    is_admin BOOLEAN DEFAULT FALSE,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            
-            # Create medicines table - CORRECTED to use quantity_in_stock
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS medicine (
-                    medicine_id VARCHAR(10) PRIMARY KEY,
-                    name VARCHAR(100) NOT NULL,
-                    category VARCHAR(50),
-                    price DECIMAL(10,2) NOT NULL,
-                    expiry_date DATE NOT NULL,
-                    quantity_in_stock INT NOT NULL,
-                    c_id VARCHAR(10)
-                )
-            """)
-            
-            # Create supplier table if not exists
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS supplier (
-                    supplier_id VARCHAR(10) PRIMARY KEY,
-                    name VARCHAR(100) NOT NULL,
-                    contact VARCHAR(15) NOT NULL,
-                    address TEXT
-                )
-            """)
+    retries = 10
+    while retries > 0:
+        conn = get_db_connection()
+        if conn:
+            cursor = conn.cursor()
+            try:
+                # Create users table if not exists
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS customer (
+                        customer_id INT AUTO_INCREMENT PRIMARY KEY,
+                        name VARCHAR(100) NOT NULL,
+                        email VARCHAR(100) UNIQUE NOT NULL,
+                        phone VARCHAR(15) UNIQUE NOT NULL,
+                        password VARCHAR(255) NOT NULL,
+                        is_admin BOOLEAN DEFAULT FALSE,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                
+                # Create medicines table - CORRECTED to use quantity_in_stock
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS medicine (
+                        medicine_id VARCHAR(10) PRIMARY KEY,
+                        name VARCHAR(100) NOT NULL,
+                        category VARCHAR(50),
+                        price DECIMAL(10,2) NOT NULL,
+                        expiry_date DATE NOT NULL,
+                        quantity_in_stock INT NOT NULL,
+                        c_id VARCHAR(10)
+                    )
+                """)
+                
+                # Create supplier table if not exists
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS supplier (
+                        supplier_id VARCHAR(10) PRIMARY KEY,
+                        name VARCHAR(100) NOT NULL,
+                        contact VARCHAR(15) NOT NULL,
+                        address TEXT
+                    )
+                """)
 
-            # Create cart table if not exists
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS cart (
-                    cart_id INT AUTO_INCREMENT PRIMARY KEY,
-                    customer_id INT UNIQUE NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (customer_id) REFERENCES customer(customer_id)
-                )
-            """)
+                # Create cart table if not exists
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS cart (
+                        cart_id INT AUTO_INCREMENT PRIMARY KEY,
+                        customer_id INT UNIQUE NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (customer_id) REFERENCES customer(customer_id)
+                    )
+                """)
 
-            # Create cart_items table if not exists
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS cart_items (
-                    cart_item_id INT AUTO_INCREMENT PRIMARY KEY,
-                    cart_id INT NOT NULL,
-                    medicine_id VARCHAR(10) NOT NULL,
-                    quantity INT NOT NULL,
-                    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (cart_id) REFERENCES cart(cart_id),
-                    FOREIGN KEY (medicine_id) REFERENCES medicine(medicine_id)
-                )
-            """)
-            
-            # Create purchases table if not exists
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS purchases (
-                    purchase_id INT AUTO_INCREMENT PRIMARY KEY,
-                    customer_id INT NOT NULL,
-                    medicine_id VARCHAR(10) NOT NULL,
-                    quantity INT NOT NULL,
-                    total_price DECIMAL(10,2) NOT NULL,
-                    purchase_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (customer_id) REFERENCES customer(customer_id),
-                    FOREIGN KEY (medicine_id) REFERENCES medicine(medicine_id)
-                )
-            """)
-            
-            # Create at least one admin user if none exists
-            cursor.execute("SELECT * FROM customer WHERE is_admin = TRUE")
-            if not cursor.fetchone():
-                hashed_password = generate_password_hash('admin123', method='pbkdf2:sha256')
-                cursor.execute(
-                    "INSERT INTO customer (name, email, phone, password, is_admin) VALUES (%s, %s, %s, %s, %s)",
-                    ('Admin', 'admin@pharmacy.com', '1234567890', hashed_password, True)
-                )
-            
-            conn.commit()
-        except Error as e:
-            print(f"Error initializing database: {e}")
-        finally:
-            cursor.close()
-            conn.close()
+                # Create cart_items table if not exists
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS cart_items (
+                        cart_item_id INT AUTO_INCREMENT PRIMARY KEY,
+                        cart_id INT NOT NULL,
+                        medicine_id VARCHAR(10) NOT NULL,
+                        quantity INT NOT NULL,
+                        added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (cart_id) REFERENCES cart(cart_id),
+                        FOREIGN KEY (medicine_id) REFERENCES medicine(medicine_id)
+                    )
+                """)
+                
+                # Create purchases table if not exists
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS purchases (
+                        purchase_id INT AUTO_INCREMENT PRIMARY KEY,
+                        customer_id INT NOT NULL,
+                        medicine_id VARCHAR(10) NOT NULL,
+                        quantity INT NOT NULL,
+                        total_price DECIMAL(10,2) NOT NULL,
+                        purchase_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (customer_id) REFERENCES customer(customer_id),
+                        FOREIGN KEY (medicine_id) REFERENCES medicine(medicine_id)
+                    )
+                """)
+                
+                # Check if data exists, if not seed from tables.txt
+                cursor.execute("SELECT COUNT(*) FROM supplier")
+                if cursor.fetchone()[0] == 0:
+                    print("Database is empty. Seeding from tables.txt...")
+                    try:
+                        with open('tables.txt', 'r') as f:
+                            sql_commands = f.read().split(';')
+                        
+                        for command in sql_commands:
+                            cmd = command.strip()
+                            if cmd and not cmd.lower().startswith('create database') and not cmd.lower().startswith('use '):
+                                try:
+                                    cursor.execute(cmd)
+                                except Error as e:
+                                    # Ignore duplicate key errors just in case
+                                    if e.errno != 1062:
+                                        print(f"Skipped command due to error: {e}")
+                    except Exception as e:
+                        print(f"Could not seed tables.txt: {e}")
+                
+                # Create at least one admin user if none exists
+                cursor.execute("SELECT * FROM customer WHERE is_admin = TRUE")
+                if not cursor.fetchone():
+                    hashed_password = generate_password_hash('admin123', method='pbkdf2:sha256')
+                    cursor.execute(
+                        "INSERT INTO customer (name, email, phone, password, is_admin) VALUES (%s, %s, %s, %s, %s)",
+                        ('Admin', 'admin@pharmacy.com', '1234567890', hashed_password, True)
+                    )
+                
+                conn.commit()
+                print("Database initialized successfully!")
+                return
+            except Error as e:
+                print(f"Error initializing database: {e}")
+            finally:
+                cursor.close()
+                conn.close()
+        
+        print("Waiting for database to be ready...")
+        time.sleep(3)
+        retries -= 1
+    print("Could not initialize database after multiple attempts.")
 
 # Initialize the database when the app starts
 initialize_database()
@@ -341,7 +372,7 @@ def purchase_medicine():
             return jsonify({'error': 'Medicine not found'}), 404
         if medicine['quantity_in_stock'] < quantity:
             return jsonify({
-                'error': f'Only {medicine["quantity_in_stock"]} available'
+                'error': f"Only {medicine['quantity_in_stock']} available"
             }), 400
 
         # Update stock
@@ -362,7 +393,7 @@ def purchase_medicine():
         conn.commit()
         return jsonify({
             'success': True,
-            'message': f'Purchased {quantity} {medicine["name"]} for ${total:.2f}'
+            'message': f"Purchased {quantity} {medicine['name']} for ${total:.2f}"
         })
     except Error as e:
         conn.rollback()
@@ -482,7 +513,7 @@ def update_cart_item():
             if not med:
                 return jsonify({'success': False, 'message': 'Medicine not found'}), 404
             if med['quantity_in_stock'] < quantity:
-                return jsonify({'success': False, 'message': f'Only {med["quantity_in_stock"]} in stock'}), 400
+                return jsonify({'success': False, 'message': f"Only {med['quantity_in_stock']} in stock"}), 400
 
             cursor.execute("UPDATE cart_items SET quantity = %s WHERE cart_id = %s AND medicine_id = %s", (quantity, cart_id, medicine_id))
 
@@ -595,7 +626,7 @@ def add_to_cart():
         if not med:
             return jsonify({'success': False, 'message': 'Medicine not found'}), 404
         if med['quantity_in_stock'] < quantity:
-            return jsonify({'success': False, 'message': f'Only {med["quantity_in_stock"]} in stock'}), 400
+            return jsonify({'success': False, 'message': f"Only {med['quantity_in_stock']} in stock"}), 400
 
         cursor.execute("SELECT cart_id FROM cart WHERE customer_id = %s", (customer_id,))
         cart = cursor.fetchone()
@@ -610,7 +641,7 @@ def add_to_cart():
         item = cursor.fetchone()
         if item:
             if item['quantity'] + quantity > med['quantity_in_stock']:
-                return jsonify({'success': False, 'message': f'Cannot add more than {med["quantity_in_stock"]} in total'}), 400
+                return jsonify({'success': False, 'message': f"Cannot add more than {med['quantity_in_stock']} in total"}), 400
             cursor.execute("UPDATE cart_items SET quantity = quantity + %s WHERE cart_item_id = %s", (quantity, item['cart_item_id']))
         else:
             cursor.execute("INSERT INTO cart_items (cart_id, medicine_id, quantity) VALUES (%s, %s, %s)", (cart_id, medicine_id, quantity))
