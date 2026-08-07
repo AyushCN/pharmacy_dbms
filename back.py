@@ -5,6 +5,7 @@ import mysql.connector
 from mysql.connector import Error
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import send_from_directory
+from datetime import datetime
 
 load_dotenv()
 
@@ -741,7 +742,7 @@ def confirm_single_order():
         if not med:
             return jsonify({'success': False, 'message': 'Medicine not found.'}), 404
         if med['quantity_in_stock'] < quantity:
-            return jsonify({'success': False, 'message': f'Only {med['quantity_in_stock']} in stock.'}), 400
+            return jsonify({'success': False, 'message': f"Only {med['quantity_in_stock']} in stock."}), 400
 
         # Insert into purchases
         total_price = med['price'] * quantity
