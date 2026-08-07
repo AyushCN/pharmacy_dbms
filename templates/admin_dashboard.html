@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard - PharmaCare</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #e74c3c;
+            --primary-dark: #c0392b;
+            --text-dark: #2c3e50;
+            --text-light: #7f8c8d;
+            --bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            --shadow: 0 5px 15px rgba(0,0,0,0.08);
+            --transition: all 0.3s ease;
+        }
+        
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 50px;
+            background-color: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--text-dark);
+        }
+        
+        .logo span {
+            color: var(--primary-color);
+        }
+        
+        .user-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--text-dark);
+            cursor: pointer;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        
+        .logout-btn:hover {
+            color: var(--primary-color);
+        }
+        
+        .dashboard-container {
+            flex: 1;
+            max-width: 800px;
+            margin: 40px auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            padding: 40px 30px;
+            width: 90%;
+        }
+        
+        .dashboard-header {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+        
+        .dashboard-header h2 {
+            color: var(--text-dark);
+            margin-bottom: 10px;
+        }
+        
+        .welcome-message {
+            color: var(--text-light);
+            font-size: 1.1rem;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-dark);
+            font-weight: 500;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        
+        .submit-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
+            transition: var(--transition);
+        }
+        
+        .submit-btn:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .alert-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: var(--text-light);
+            font-size: 14px;
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">Pharma<span>Care</span> Admin</div>
+        <div class="user-controls">
+            <button class="logout-btn" onclick="logout()">
+                <a class="logout-btn" href="{{ url_for('logout') }}">Logout</a>
+            </button>
+        </div>
+    </nav>
+    
+    <div class="dashboard-container">
+        <div class="dashboard-header">
+            <h2>Add New Medicine</h2>
+            <p class="welcome-message">Add a new product to the inventory system</p>
+        </div>
+        
+        <div id="alertBox" class="alert"></div>
+
+        <form id="addMedicineForm">
+            <div class="form-group">
+                <label>Medicine ID</label>
+                <input type="text" id="medicine_id" name="medicine_id" placeholder="e.g. MED041" required>
+            </div>
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="name" name="name" required>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <input type="text" id="category" name="category" required>
+            </div>
+            <div class="form-group">
+                <label>Price</label>
+                <input type="number" id="price" name="price" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Quantity in Stock</label>
+                <input type="number" id="quantity_in_stock" name="quantity_in_stock" required>
+            </div>
+            <div class="form-group">
+                <label>Expiry Date</label>
+                <input type="date" id="expiry_date" name="expiry_date" required>
+            </div>
+            <div class="form-group">
+                <label>Supplier ID</label>
+                <input type="text" id="c_id" name="c_id" placeholder="e.g. SUP001" required>
+            </div>
+            
+            <button type="submit" class="submit-btn">Add Medicine</button>
+        </form>
+    </div>
+    
+    <footer class="footer">
+        <p>&copy; 2023 PharmaCare Pharmacy Management System. All rights reserved.</p>
+    </footer>
+
+    <script>
+        document.getElementById('addMedicineForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                medicine_id: document.getElementById('medicine_id').value,
+                name: document.getElementById('name').value,
+                category: document.getElementById('category').value,
+                price: parseFloat(document.getElementById('price').value),
+                quantity_in_stock: parseInt(document.getElementById('quantity_in_stock').value),
+                expiry_date: document.getElementById('expiry_date').value,
+                c_id: document.getElementById('c_id').value
+            };
+
+            try {
+                const response = await fetch('/medicines', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                const alertBox = document.getElementById('alertBox');
+                alertBox.style.display = 'block';
+                
+                if (response.ok && result.success) {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = result.message || 'Medicine added successfully!';
+                    document.getElementById('addMedicineForm').reset();
+                } else {
+                    alertBox.className = 'alert alert-error';
+                    alertBox.textContent = result.error || 'Failed to add medicine.';
+                }
+            } catch (error) {
+                const alertBox = document.getElementById('alertBox');
+                alertBox.style.display = 'block';
+                alertBox.className = 'alert alert-error';
+                alertBox.textContent = 'An error occurred while communicating with the server.';
+            }
+        });
+        
+        async function logout() {
+            try {
+                const response = await fetch('/logout', { method: 'POST' });
+                if (response.ok) {
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                console.error('Logout failed:', error);
+            }
+        }
+    </script>
+</body>
+</html>
