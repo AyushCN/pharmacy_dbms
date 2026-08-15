@@ -23,7 +23,7 @@ A robust, full-featured web application for pharmacy inventory management, onlin
 ---
 
 ## 🛠️ Tech Stack
-
+###hi
 - **Backend**: Python 3.11, Flask 3.0.3, Gunicorn 22.0, `mysql-connector-python`, `python-dotenv`
 - **Database**: MySQL Server 8.0+
 - **Frontend**: HTML5, CSS3 (Modern Responsive UI), JavaScript (Fetch API), FontAwesome 6
