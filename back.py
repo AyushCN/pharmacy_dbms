@@ -4,6 +4,7 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, s
 import mysql.connector
 from mysql.connector import Error
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import send_from_directory
 from datetime import datetime
 
@@ -11,6 +12,7 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'your_secret_key_here')
+app.wsgi_app = ProxyFix(app.wsgi_app, x_prefix=1)
 
 # Database Configuration
 db_config = {
@@ -186,6 +188,13 @@ def customer_dashboard():
 def logout():
     session.clear()
     return redirect(url_for('home'))
+
+@app.route('/check_session', methods=['GET'])
+def check_session():
+    return jsonify({
+        'logged_in': 'customer_id' in session,
+        'is_admin': bool(session.get('is_admin'))
+    })
 
 # Authentication endpoints
 @app.route('/signup', methods=['POST'])
@@ -405,7 +414,7 @@ def purchase_medicine():
 @app.route('/test_medicines')
 def show_medicines():
     if 'customer_id' not in session:
-        return redirect(url_for('login'))
+        return redirect(url_for('home'))
     
     supplier_id = request.args.get('supplier_id')
     if not supplier_id:
@@ -454,7 +463,7 @@ def show_medicines():
 def checkout():
     customer_id = session.get('customer_id')
     if not customer_id:
-        return redirect(url_for('login'))
+        return redirect(url_for('home'))
 
     conn = get_db_connection()
     if not conn:
@@ -574,7 +583,7 @@ def cart_count():
 def view_cart():
     customer_id = session.get('customer_id')
     if not customer_id:
-        return redirect(url_for('login'))
+        return redirect(url_for('home'))
 
     conn = get_db_connection()
     if not conn:
@@ -660,7 +669,7 @@ def add_to_cart():
 def buy_cart():
     customer_id = session.get('customer_id')
     if not customer_id:
-        return redirect(url_for('login'))
+        return redirect(url_for('home'))
 
     conn = get_db_connection()
     if not conn:
@@ -743,7 +752,7 @@ def confirm_order():
 @app.route('/buy_single/<medicine_id>', methods=['GET'])
 def buy_single(medicine_id):
     if 'customer_id' not in session:
-        return redirect(url_for('login'))
+        return redirect(url_for('home'))
     quantity = int(request.args.get('quantity', 1))
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)

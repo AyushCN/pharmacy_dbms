@@ -563,6 +563,7 @@
     updateButtons();
 
     function confirmOrder() {
+        const confirmOrderUrl = {{ url_for('confirm_order') | tojson }};
         const shipping = {
             street: document.getElementById('street-address').value,
             city: document.getElementById('city').value,
@@ -574,7 +575,7 @@
         const selectedPayment = document.querySelector('.payment-method.selected .payment-title');
         const paymentMethod = selectedPayment ? selectedPayment.innerText : 'Cash on Delivery';
 
-        fetch('/confirm_order', {
+        fetch(confirmOrderUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ shipping, paymentMethod })

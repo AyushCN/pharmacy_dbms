@@ -16,10 +16,14 @@
 </nav>
 
 <script>
+    const cartCountUrl = {{ url_for('cart_count') | tojson }};
+    const logoutUrl = {{ url_for('logout') | tojson }};
+    const homeUrl = {{ url_for('home') | tojson }};
+
     // Function to update cart count
     async function updateCartCount() {
         try {
-            const response = await fetch('/api/cart/count');
+            const response = await fetch(cartCountUrl);
             if (response.ok) {
                 const data = await response.json();
                 document.getElementById('cart-count').textContent = data.count || 0;
@@ -32,7 +36,7 @@
     // Function to handle logout
     async function logout() {
         try {
-            const response = await fetch('/logout', {
+            const response = await fetch(logoutUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -41,7 +45,7 @@
             });
             
             if (response.ok) {
-                window.location.href = '/';
+                window.location.assign(homeUrl);
             }
         } catch (error) {
             console.error('Logout failed:', error);

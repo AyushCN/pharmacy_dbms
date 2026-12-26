@@ -531,6 +531,7 @@
     updateButtons();
     
    function confirmSingleOrder() {
+    const confirmSingleOrderUrl = {{ url_for('confirm_single_order') | tojson }};
     const shipping = {
         street: document.getElementById('street-address').value,
         city: document.getElementById('city').value,
@@ -541,7 +542,7 @@
     };
     const paymentMethod = document.querySelector('.payment-method.selected .payment-title').innerText;
 
-    fetch('/confirm_single_order', {
+    fetch(confirmSingleOrderUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

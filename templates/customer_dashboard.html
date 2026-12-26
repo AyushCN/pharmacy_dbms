@@ -193,7 +193,7 @@
     <nav class="navbar">
         <div class="logo">Pharma<span>Care</span></div>
         <div class="user-controls">
-            <div class="cart-icon" onclick="window.location.href='/cart'">
+            <div class="cart-icon" onclick="window.location.href={{ url_for('view_cart') | tojson }}">
                 <i class="fas fa-shopping-cart"></i>
                 <span class="cart-count" id="cartCount">0</span>
             </div>
@@ -211,7 +211,7 @@
         
         <div class="supplier-list">
             {% for supplier in suppliers %}
-            <div class="supplier-card" onclick="window.location.href='{{ url_for('show_medicines') }}?supplier_id={{ supplier.supplier_id }}'">
+            <div class="supplier-card" onclick="window.location.href={{ url_for('show_medicines', supplier_id=supplier.supplier_id) | tojson }}">
                 <div class="supplier-icon">
                     <i class="fas fa-hospital"></i>
                 </div>
@@ -227,10 +227,14 @@
     </footer>
 
     <script>
+        const cartCountUrl = {{ url_for('cart_count') | tojson }};
+        const logoutUrl = {{ url_for('logout') | tojson }};
+        const homeUrl = {{ url_for('home') | tojson }};
+
         // Fetch and display cart count
         async function updateCartCount() {
             try {
-                const response = await fetch('/api/cart/count');
+                const response = await fetch(cartCountUrl);
                 const data = await response.json();
                 document.getElementById('cartCount').textContent = data.count || 0;
             } catch (error) {
@@ -241,9 +245,9 @@
         // Logout function
         async function logout() {
             try {
-                const response = await fetch('/logout', { method: 'POST' });
+                const response = await fetch(logoutUrl, { method: 'POST' });
                 if (response.ok) {
-                    window.location.href = '/';
+                    window.location.assign(homeUrl);
                 }
             } catch (error) {
                 console.error('Logout failed:', error);

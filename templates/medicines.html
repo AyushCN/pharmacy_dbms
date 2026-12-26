@@ -375,7 +375,7 @@
         </button>
         <div class="logo">Pharma<span>Care</span></div>
         <div class="nav-controls">
-            <a href="/cart" class="cart-btn">
+            <a href="{{ url_for('view_cart') }}" class="cart-btn">
                 <i class="fas fa-shopping-cart"></i>
                 <span class="cart-count" id="cartCount">0</span>
             </a>
@@ -442,13 +442,17 @@
     </div>
 
     <script>
+        const cartCountUrl = {{ url_for('cart_count') | tojson }};
+        const addToCartUrl = {{ url_for('add_to_cart') | tojson }};
+        const buySingleUrlTemplate = {{ url_for('buy_single', medicine_id='__medicine_id__') | tojson }};
+
         document.addEventListener('DOMContentLoaded', function() {
             updateCartCount();
         });
 
         async function updateCartCount() {
             try {
-                const response = await fetch('/api/cart/count');
+                const response = await fetch(cartCountUrl);
                 if (response.ok) {
                     const data = await response.json();
                     document.getElementById('cartCount').textContent = data.count || 0;
@@ -469,7 +473,11 @@
        async function buyNow(medicineId) {
     const quantity = document.getElementById(`quantity-${medicineId}`).value;
     // Redirect to the single buy page with medicine id and quantity as query params
-    window.location.href = `/buy_single/${medicineId}?quantity=${quantity}`;
+    const buySingleUrl = buySingleUrlTemplate.replace(
+        '__medicine_id__',
+        encodeURIComponent(medicineId)
+    );
+    window.location.assign(`${buySingleUrl}?quantity=${encodeURIComponent(quantity)}`);
 }
 
 
@@ -495,7 +503,7 @@
             btn.innerHTML = '<i class="fas fa-spinner spinner"></i> Adding...';
 
             try {
-                const response = await fetch('/cart/add', {
+                const response = await fetch(addToCartUrl, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

@@ -135,6 +135,13 @@ docker-compose up --build -d
 ```
 Access the application at [http://localhost:5000](http://localhost:5000).
 
+### Reverse proxy deployments
+
+The application supports a URL prefix supplied by a trusted reverse proxy through
+`X-Forwarded-Prefix`. Configure the gateway to set or overwrite this header; the
+Flask app trusts one proxy for the prefix. Without the header, URLs remain rooted
+at `/` for local development and direct deployments.
+
 ---
 
 ## 📌 API & Route Overview

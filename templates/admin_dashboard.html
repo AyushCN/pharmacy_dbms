@@ -213,6 +213,10 @@
     </footer>
 
     <script>
+        const medicinesUrl = {{ url_for('get_medicines') | tojson }};
+        const logoutUrl = {{ url_for('logout') | tojson }};
+        const homeUrl = {{ url_for('home') | tojson }};
+
         document.getElementById('addMedicineForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
@@ -227,7 +231,7 @@
             };
 
             try {
-                const response = await fetch('/medicines', {
+                const response = await fetch(medicinesUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(formData)
@@ -255,9 +259,9 @@
         
         async function logout() {
             try {
-                const response = await fetch('/logout', { method: 'POST' });
+                const response = await fetch(logoutUrl, { method: 'POST' });
                 if (response.ok) {
-                    window.location.href = '/';
+                    window.location.assign(homeUrl);
                 }
             } catch (error) {
                 console.error('Logout failed:', error);

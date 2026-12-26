@@ -459,6 +459,10 @@
     </div>
 
     <script>
+        const updateCartItemUrl = {{ url_for('update_cart_item') | tojson }};
+        const cartCountUrl = {{ url_for('cart_count') | tojson }};
+        const buyUrl = {{ url_for('buy_cart') | tojson }};
+
         // Update quantity via buttons
         function updateQuantity(medicineId, change) {
             const input = document.getElementById(`quantity-${medicineId}`);
@@ -495,7 +499,7 @@
         // Save cart updates to server
         async function saveCartUpdate(medicineId, quantity) {
             try {
-                const response = await fetch('/update_cart_item', {
+                const response = await fetch(updateCartItemUrl, {
                     method: 'POST',
                     headers: { 
                         'Content-Type': 'application/json',
@@ -536,13 +540,13 @@
 
         // Proceed to checkout
         function proceedToBuy() {
-    window.location.href = "/buy";
+            window.location.assign(buyUrl);
 }
 
         // Update cart count in navbar
         async function updateCartCount() {
             try {
-                const response = await fetch('/api/cart/count');
+                const response = await fetch(cartCountUrl);
                 if (response.ok) {
                     const data = await response.json();
                     document.getElementById('cart-count').textContent = data.count || 0;
